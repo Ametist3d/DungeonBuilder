@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-**DungeonBuilder** — a procedural dungeon map generator with a FastAPI backend and Vite/TypeScript frontend. Generates seeded dungeon layouts with rooms, corridors, doors, and optional AI-generated narrative content via Groq or Ollama.
+**DungeonBuilder** — a procedural dungeon map generator with a FastAPI backend and Vite/TypeScript frontend. Generates seeded dungeon layouts with rooms, corridors, doors, and optional AI-generated narrative content via an OpenAI-compatible endpoint (llm-rotator) or Ollama.
 
 ## Development Commands
 
@@ -36,8 +36,10 @@ docker compose logs -f frontend    # View nginx/frontend logs
 
 ### Environment
 Copy `.env.example` to `.env` and set:
-- `GROQ_API_KEY` — for cloud LLM narrative generation
-- `GROQ_MODEL` — defaults to `llama-3.3-70b-versatile`
+- `LLM_BASE_URL` — OpenAI-compatible endpoint; `http://freellmpool:8080/v1` (llm-rotator on the shared `llm-rotator` Docker network)
+- `LLM_API_KEY` — the llm-rotator `FREELLMPOOL_PROXY_KEY`
+- `LLM_MODELS` — comma-separated `provider/model` ids tried in order (strict JSON schema first, plain completion if the schema is rejected, next model on errors)
+- `GROQ_API_KEY` / `GROQ_MODEL` — fallback: Groq directly when `LLM_BASE_URL`/`LLM_API_KEY` are unset
 - `OLLAMA_BASE_URL` / `OLLAMA_MODEL` — for local LLM (e.g. `gemma4:12b`)
 - `BACKEND_CORS_ORIGINS` — comma-separated allowed origins
 
@@ -62,7 +64,7 @@ Copy `.env.example` to `.env` and set:
 
 **Narrative system** (`narrative/`):
 - `context.py` — builds a compact JSON context graph of the dungeon
-- `llm.py` — `generate_narrative()` dispatches to Groq API or Ollama; validates/coerces the JSON response; falls back to plain text if strict JSON fails
+- `llm.py` — `generate_narrative()` dispatches to the OpenAI-compatible API (with ordered model fallback) or Ollama; validates/coerces the JSON response; falls back to plain text if strict JSON fails
 
 **Models** (`models.py`) — Pydantic models for all request/response shapes; TypeScript types in `frontend/src/types.ts` must mirror these.
 

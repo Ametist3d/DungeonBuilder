@@ -5,7 +5,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 from typing import Any, Literal
-from groq import Groq
+from openai import APIStatusError, OpenAI
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from .context import CONTENT_TYPE_ALIASES, GROQ_JSON_SCHEMA
@@ -40,18 +40,27 @@ LLMProvider = Literal["local", "api"]
 OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434").rstrip("/")
 OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "gemma4:12b")
 
-GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions"
-GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
-GROQ_MODEL = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile")
-GROQ_CLIENT = Groq(api_key=GROQ_API_KEY) if GROQ_API_KEY else None
+# OpenAI-compatible endpoint: the llm-rotator proxy (freellmpool) by default.
+# Without LLM_BASE_URL/LLM_API_KEY it falls back to Groq directly via GROQ_*.
+LLM_BASE_URL = os.getenv("LLM_BASE_URL") or "https://api.groq.com/openai/v1"
+LLM_API_KEY = os.getenv("LLM_API_KEY") or os.getenv("GROQ_API_KEY", "")
+LLM_MODELS = [
+    m.strip()
+    for m in (os.getenv("LLM_MODELS") or os.getenv("GROQ_MODEL") or "openai/gpt-oss-120b").split(",")
+    if m.strip()
+]
+LLM_TIMEOUT = float(os.getenv("LLM_TIMEOUT", "120"))
+LLM_CLIENT = (
+    OpenAI(api_key=LLM_API_KEY, base_url=LLM_BASE_URL, timeout=LLM_TIMEOUT, max_retries=0)
+    if LLM_API_KEY
+    else None
+)
 
 MAX_MAP_LABEL_CHARS = 180
 MAX_DESCRIPTION_CHARS = 360
 MAX_CONTENT_DESCRIPTION_CHARS = 90
-GROQ_MAX_TOKENS = int(os.getenv("GROQ_MAX_TOKENS", "6096"))
+LLM_MAX_TOKENS = int(os.getenv("LLM_MAX_TOKENS") or os.getenv("GROQ_MAX_TOKENS") or "6096")
 OLLAMA_NUM_PREDICT = int(os.getenv("OLLAMA_NUM_PREDICT", "8192"))
-
-GROQ_IS_GPT_OSS = GROQ_MODEL.lower().startswith("openai/gpt-oss")
 
 CONTENT_TYPES = (
     "loot",
@@ -379,21 +388,22 @@ Graph:
 """.strip()
 
 
-def _groq_kwargs(
-    messages: list[dict[str, str]], *, response_format: dict | None = None
+def _llm_kwargs(
+    model: str, messages: list[dict[str, str]], *, response_format: dict | None = None
 ) -> dict:
     kwargs: dict[str, Any] = {
-        "model": GROQ_MODEL,
+        "model": model,
         "messages": messages,
         "temperature": 0.2,
     }
 
-    if GROQ_IS_GPT_OSS:
-        kwargs["max_completion_tokens"] = GROQ_MAX_TOKENS
-        kwargs["reasoning_format"] = "hidden"
+    if "gpt-oss" in model.lower():
+        kwargs["max_completion_tokens"] = LLM_MAX_TOKENS
         kwargs["reasoning_effort"] = "low"
+        # Groq-only field; the llm-rotator proxy ignores it.
+        kwargs["extra_body"] = {"reasoning_format": "hidden"}
     else:
-        kwargs["max_tokens"] = GROQ_MAX_TOKENS
+        kwargs["max_tokens"] = LLM_MAX_TOKENS
 
     if response_format:
         kwargs["response_format"] = response_format
@@ -401,13 +411,44 @@ def _groq_kwargs(
     return kwargs
 
 
-def _groq_content(response: Any) -> str:
+def _llm_create(messages: list[dict[str, str]]) -> Any:
+    """Try each configured model in order: strict JSON schema first, plain
+    completion on the same model if the schema is rejected, next model on
+    rate limits, outages and other provider errors."""
+    if LLM_CLIENT is None:
+        raise RuntimeError("LLM_API_KEY (or GROQ_API_KEY) is missing in .env")
+
+    errors: list[str] = []
+    for model in LLM_MODELS:
+        for response_format in (GROQ_JSON_SCHEMA, None):
+            try:
+                response = LLM_CLIENT.chat.completions.create(
+                    **_llm_kwargs(model, messages, response_format=response_format)
+                )
+                logger.warning(
+                    "LLM served model=%s strict=%s", response.model or model, response_format is not None
+                )
+                return response
+            except APIStatusError as exc:
+                errors.append(f"{model}: {exc.status_code}")
+                logger.warning("LLM model=%s strict=%s failed: %s", model, response_format is not None, exc)
+                if response_format is None or exc.status_code not in (400, 422):
+                    break  # not a schema problem: move on to the next model
+            except Exception as exc:  # timeouts, connection errors
+                errors.append(f"{model}: {type(exc).__name__}")
+                logger.warning("LLM model=%s failed: %s", model, exc)
+                break
+
+    raise RuntimeError(f"LLM request failed on all models: {'; '.join(errors)}")
+
+
+def _llm_content(response: Any) -> str:
     message = response.choices[0].message
     content = message.content or ""
 
     if not content.strip():
         logger.warning(
-            "Groq empty content finish_reason=%s reasoning_preview=%s",
+            "LLM empty content finish_reason=%s reasoning_preview=%s",
             getattr(response.choices[0], "finish_reason", ""),
             _preview(getattr(message, "reasoning", "") or "", 800),
         )
@@ -537,7 +578,7 @@ def _ollama_chat(context: dict) -> str:
     return content
 
 
-def _retry_groq_json(context: dict) -> str:
+def _retry_llm_json(context: dict) -> str:
     # room_ids = _room_ids_csv(context)
 
     prompt = _retry_prompt(context)
@@ -547,21 +588,10 @@ def _retry_groq_json(context: dict) -> str:
         {"role": "user", "content": prompt},
     ]
 
-    try:
-        response = GROQ_CLIENT.chat.completions.create(
-            **_groq_kwargs(messages, response_format=GROQ_JSON_SCHEMA)
-        )
-    except Exception as exc:
-        logger.warning("Groq compact strict retry failed, retrying plain: %s", exc)
-        response = GROQ_CLIENT.chat.completions.create(**_groq_kwargs(messages))
-
-    return _groq_content(response)
+    return _llm_content(_llm_create(messages))
 
 
-def _groq_chat(context: dict) -> str:
-    if GROQ_CLIENT is None:
-        raise RuntimeError("GROQ_API_KEY is missing in .env")
-
+def _llm_chat(context: dict) -> str:
     prompt = _main_prompt(context)
 
     messages = [
@@ -570,34 +600,20 @@ def _groq_chat(context: dict) -> str:
     ]
 
     logger.warning(
-        "Groq narrative request model=%s prompt=%s",
-        GROQ_MODEL,
+        "LLM narrative request models=%s prompt=%s",
+        ",".join(LLM_MODELS),
         _preview(prompt, 8192),
     )
 
-    try:
-        response = GROQ_CLIENT.chat.completions.create(
-            **_groq_kwargs(messages, response_format=GROQ_JSON_SCHEMA)
-        )
-    except Exception as strict_exc:
-        logger.warning(
-            "Groq strict JSON failed, retrying plain completion: %s", strict_exc
-        )
-
-        try:
-            response = GROQ_CLIENT.chat.completions.create(**_groq_kwargs(messages))
-        except Exception as fallback_exc:
-            raise RuntimeError(f"Groq request failed: {fallback_exc}") from fallback_exc
-
-    content = _groq_content(response)
-    logger.warning("Groq raw response preview: %s", _preview(content, 8192))
+    content = _llm_content(_llm_create(messages))
+    logger.warning("LLM raw response preview: %s", _preview(content, 8192))
 
     if not content.strip():
-        logger.warning("Groq returned empty response, retrying ultra-compact prompt")
-        content = _retry_groq_json(context)
+        logger.warning("LLM returned empty response, retrying ultra-compact prompt")
+        content = _retry_llm_json(context)
 
     if not content.strip():
-        raise RuntimeError("Groq returned empty response after retry")
+        raise RuntimeError("LLM returned empty response after retry")
 
     return content
 
@@ -1096,7 +1112,7 @@ def generate_narrative(
 ) -> DungeonNarrative:
     logger.warning("Generating narrative with provider=%s", provider)
 
-    raw = _groq_chat(context) if provider == "api" else _ollama_chat(context)
+    raw = _llm_chat(context) if provider == "api" else _ollama_chat(context)
 
     try:
         parsed = _extract_json(raw)
@@ -1104,8 +1120,8 @@ def generate_narrative(
         if provider != "api":
             raise
 
-        logger.warning("Groq returned invalid JSON, retrying compact JSON")
-        raw = _retry_groq_json(context)
+        logger.warning("LLM returned invalid JSON, retrying compact JSON")
+        raw = _retry_llm_json(context)
         parsed = _extract_json(raw)
     parsed = _coerce_narrative_root(parsed)
     try:

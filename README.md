@@ -22,7 +22,7 @@ Currently deployed here: [http://46.225.185.220:8080](http://46.225.185.220:8080
 * Narrative providers:
 
   * Local Ollama
-  * Groq API
+  * OpenAI-compatible API via llm-rotator (gpt-oss-120b with provider fallback)
 * Adaptive map labels with side-panel fallback when labels do not fit
 
 ## Project structure
@@ -110,8 +110,12 @@ http://localhost:5174
 Create `.env` in the project root:
 
 ```env
+LLM_BASE_URL=http://freellmpool:8080/v1
+LLM_API_KEY=
+LLM_MODELS=groq/openai/gpt-oss-120b,cerebras/gpt-oss-120b,cloudflare/@cf/openai/gpt-oss-120b,ovh/gpt-oss-120b,ovh/Qwen3.5-397B-A17B,cohere/command-a-reasoning-08-2025,cloudflare/@cf/qwen/qwen3.8-27b,openrouter/nvidia/nemotron-3-ultra-550b-a55b:free
+
 GROQ_API_KEY=
-GROQ_MODEL=llama-3.3-70b-versatile
+GROQ_MODEL=openai/gpt-oss-120b
 
 OLLAMA_BASE_URL=http://host.docker.internal:11434
 OLLAMA_MODEL=gemma4:12b
@@ -119,7 +123,7 @@ OLLAMA_MODEL=gemma4:12b
 BACKEND_CORS_ORIGINS=http://46.225.185.220
 ```
 
-For Groq narrative generation, set `GROQ_API_KEY`.
+For API narrative generation, run llm-rotator first (it creates the `llm-rotator` Docker network the backend joins) and set `LLM_API_KEY` to its `FREELLMPOOL_PROXY_KEY`. `LLM_MODELS` is tried in order: gpt-oss-120b on Groq, Cerebras, Cloudflare and OVH, then the closest equivalents. Without `LLM_BASE_URL`/`LLM_API_KEY` the backend calls Groq directly with `GROQ_API_KEY`/`GROQ_MODEL`.
 
 For local Ollama narrative generation, make sure Ollama is running and the selected model is available.
 
