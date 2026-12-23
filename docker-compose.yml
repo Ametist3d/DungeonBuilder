@@ -9,6 +9,9 @@ services:
       - "8088"
     extra_hosts:
       - "host.docker.internal:host-gateway"
+    networks:
+      - default
+      - llm-rotator
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8088/health', timeout=3).read()"]
       interval: 30s
@@ -24,3 +27,8 @@ services:
         condition: service_healthy
     ports:
       - "8080:80"
+
+networks:
+  llm-rotator:
+    # Created by the llm-rotator Compose project; start it first.
+    external: true
