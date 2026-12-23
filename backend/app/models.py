@@ -41,6 +41,22 @@ class Room(BaseModel):
     depth: int
     shape: Shape = "rect"
     accent: bool = False
+    theme: str = ""
+
+class Prop(BaseModel):
+    """A blocking piece of furniture on whole grid cells; x/y is its top-left cell."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    id: str
+    room_id: int = Field(alias="roomId")
+    kind: str
+    x: int
+    y: int
+    w: int = 1
+    h: int = 1
+    placement: Literal["center", "wall", "corner"] = "center"
+    wall: Optional[Direction] = None
 
 class Opening(BaseModel):
     """A wall opening to the outside world -- the dungeon's entrance or exit."""
@@ -85,4 +101,5 @@ class GenerateResponse(BaseModel):
     entrance: Opening
     exit: Opening
     doors: list[Door] = Field(default_factory=list)
+    props: list[Prop] = Field(default_factory=list)
 

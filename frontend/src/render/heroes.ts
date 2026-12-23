@@ -280,6 +280,10 @@ function buildWalkMap(ctx: RenderContext, doors: Door[]): WalkMap {
     };
 
     ctx.rooms.forEach((room) => addRoom(map, room));
+    ctx.blockedCells.forEach((key) => {
+        const [x, y] = key.split(':').map(Number);
+        map.cells.delete(cellKey(x + 0.5, y + 0.5));
+    });
 
     ctx.corridors.forEach((corridor) => {
         for (let i = 0; i < corridor.points.length - 1; i++) {

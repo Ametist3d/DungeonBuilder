@@ -172,7 +172,7 @@ function buildCandidates(ctx: RenderContext, room: Room, markerCount: number): P
       for (let gx = room.x + mx; gx < room.x + room.w - mx; gx++) {
         const [x, y] = ctx.toPx(gx + 0.5, gy + 0.5);
 
-        if (pointFitsRoom(room, x, y, { x: roomPxX, y: roomPxY }, w, h)) {
+        if (!ctx.blockedCells.has(`${gx}:${gy}`) && pointFitsRoom(room, x, y, { x: roomPxX, y: roomPxY }, w, h)) {
           cells.push({ x, y, gx: gx + 0.5, gy: gy + 0.5 });
         }
       }

@@ -241,7 +241,16 @@ export function renderRoomLabels(ctx: RenderContext): void {
   for (const r of rooms) {
     const [px, py] = toPx(r.x, r.y);
     const w = r.w * UNIT, h = r.h * UNIT;
-    const cx = px + w / 2, cy = py + h / 2;
+    // step the badge up and left until it no longer covers a piece of furniture
+    let gx = r.x + r.w / 2, gy = r.y + r.h / 2;
+    const covered = (): boolean => [-0.3, 0.3].some((dx) => [-0.3, 0.3].some(
+      (dy) => ctx.blockedCells.has(`${Math.floor(gx + dx)}:${Math.floor(gy + dy)}`),
+    ));
+    for (let step = 0; step < 2 && covered(); step++) {
+      gy -= 1;
+      if (covered()) gx -= 1;
+    }
+    const [cx, cy] = toPx(gx, gy);
     const numGroup = document.createElementNS(NS, 'g');
     numGroup.setAttribute('class', 'room-number');
     const badge = document.createElementNS(NS, 'circle');

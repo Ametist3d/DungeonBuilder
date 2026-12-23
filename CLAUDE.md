@@ -61,6 +61,7 @@ Copy `.env.example` to `.env` and set:
 5. `openings.py` — entrance/exit placement on the dungeon boundary
 6. `entities.py` — data classes: `RoomNode`, `Corridor`, `Door`, `Opening`, `CorridorSeg`
 7. `rng.py` — `make_rng()` seeded RNG; all generation uses this for reproducibility
+8. `props.py` — `furnish()` themes each room and places blocking props on its own RNG stream; doorways stay clear and floor stays connected (tests: `python -m unittest discover -s tests` in `backend/`)
 
 **Narrative system** (`narrative/`):
 - `context.py` — builds a compact JSON context graph of the dungeon

@@ -345,6 +345,7 @@ function canEnemyMoveTo(enemy: EnemyState, point: Point): boolean {
 
   if (!room || !insideRoom(room, point.gx, point.gy)) return false;
   if (hero && hero.gx === point.gx && hero.gy === point.gy) return false;
+  if (state.ctx?.blockedCells.has(`${Math.floor(point.gx)}:${Math.floor(point.gy)}`)) return false;
   return !enemyAt(point.gx, point.gy, enemy.id);
 }
 

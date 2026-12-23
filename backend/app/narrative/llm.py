@@ -61,6 +61,8 @@ MAX_DESCRIPTION_CHARS = 360
 MAX_CONTENT_DESCRIPTION_CHARS = 90
 LLM_MAX_TOKENS = int(os.getenv("LLM_MAX_TOKENS") or os.getenv("GROQ_MAX_TOKENS") or "6096")
 OLLAMA_NUM_PREDICT = int(os.getenv("OLLAMA_NUM_PREDICT", "8192"))
+# prompt plus reply; Ollama's own default can be too small for a large dungeon
+OLLAMA_NUM_CTX = int(os.getenv("OLLAMA_NUM_CTX", "16384"))
 
 CONTENT_TYPES = (
     "loot",
@@ -252,6 +254,10 @@ Rules:
 - Every room needs id, label, mapLabel, description, content.
 - Do not return flags inside room objects.
 - Each room has 1-3 content items.
+- Graph field p gives each room id its theme and the furniture already on the
+  map, with where it stands (center, wall or corner). Build the room's label,
+  description and content around them: enemies may use them as cover, loot may
+  lie in or on them. Do not mention other large furniture.
 - content.type: loot, enemy, trap, npc, hazard.
 - Every content item needs:
   type, quantity, description, enemyType, difficulty, hp, loot, placement, corridorId.
@@ -316,6 +322,8 @@ def _retry_prompt(context: dict) -> str:
 
     return f"""
 Return one complete valid JSON object only.
+
+Room labels and descriptions must match the theme and furniture in graph field p.
 
 Root format:
 {{
@@ -530,7 +538,8 @@ def _llm_context(context: dict) -> dict:
         "room=[id,depth,flags,links]; "
         "flags m=main h=hub d=dead a=accent; "
         "links 5c=corridor to room5, 5b=branch to room5; "
-        "c=[corridorId,parentRoom,childRoom]"
+        "c=[corridorId,parentRoom,childRoom]; "
+        "p={roomId: theme: furniture and where it stands}"
     )
 
     story_context["r"] = [row[:4] for row in context.get("r", [])]
@@ -551,6 +560,7 @@ def _ollama_chat(context: dict) -> str:
         "options": {
             "temperature": 0.8,
             "num_predict": OLLAMA_NUM_PREDICT,
+            "num_ctx": OLLAMA_NUM_CTX,
         },
     }
 

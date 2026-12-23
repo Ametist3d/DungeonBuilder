@@ -1,4 +1,5 @@
-import type { Door, Room, Corridor, Opening, RoomNarrative } from '../types';
+import type { Door, Room, Corridor, Opening, Prop, RoomNarrative } from '../types';
+import { renderProps } from './props';
 import { renderNarrativeLabels } from './narrative-labels';
 import { renderNarrativeContent } from './narrative-content';
 import { buildRenderContext } from './context';
@@ -22,7 +23,7 @@ export function renderDungeon(
   dungeonExit: Opening | null = null,
   doors: Door[] = [],
   roomNarratives: RoomNarrative[] = [],
-  options: { carryProgress?: boolean; onDungeonExit?: () => void } = {},
+  options: { carryProgress?: boolean; onDungeonExit?: () => void; props?: Prop[] } = {},
 ): Set<number> {
   svg.innerHTML = '';
   if (rooms.length === 0) return new Set<number>();
@@ -34,6 +35,7 @@ export function renderDungeon(
     entrance,
     dungeonExit,
     roomNarratives.length ? 8 : 2,
+    options.props,
   );
 
   buildInsetShadowFilter(ctx.defs);
@@ -45,6 +47,7 @@ export function renderDungeon(
   renderCorridorFloors(ctx);
   renderRoomFloors(ctx);
   renderFloorGrid(ctx);
+  renderProps(ctx);
   renderRoomLabels(ctx);
   renderWallHatching(ctx);
   renderScaleBar(ctx);

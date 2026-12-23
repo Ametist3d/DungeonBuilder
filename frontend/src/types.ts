@@ -20,6 +20,19 @@ export interface Room {
   depth: number;
   shape: Shape;
   accent: boolean
+  theme?: string;
+}
+
+export interface Prop {
+  id: string;
+  roomId: number;
+  kind: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  placement: 'center' | 'wall' | 'corner';
+  wall?: Direction | null;
 }
 
 export type NarrativeElementType =
@@ -98,6 +111,7 @@ export interface GenerateResponse {
   entrance: Opening;
   exit: Opening;
   doors: Door[];
+  props?: Prop[];
 }
 
 export interface Corridor {

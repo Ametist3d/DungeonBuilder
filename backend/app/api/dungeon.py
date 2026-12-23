@@ -6,7 +6,8 @@ from fastapi import APIRouter
 from ..generator.rng import make_rng
 from ..generator.pipeline import SIZE_TARGETS, generate_dungeon
 from ..generator.locks import build_doors
-from ..models import Corridor, Door, GenerateRequest, GenerateResponse, Opening, Room
+from ..generator.props import describe, furnish
+from ..models import Corridor, Door, GenerateRequest, GenerateResponse, Opening, Prop, Room
 from ..narrative.context import build_narrative_context
 from ..narrative.llm import generate_narrative
 
@@ -30,6 +31,7 @@ def generate(req: GenerateRequest) -> GenerateResponse:
     max_depth = max((r.depth for r in rooms), default=0)
 
     doors = build_doors(rooms, corridors, entrance, exit_opening, seed, req.closed_door_pct)
+    themes, props = furnish(rooms, corridors, (entrance, exit_opening), seed)
     return GenerateResponse(
         seed=seed,
         target=target,
@@ -38,7 +40,7 @@ def generate(req: GenerateRequest) -> GenerateResponse:
             Room(
                 id=r.id, x=r.x, y=r.y, w=r.w, h=r.h,
                 parent_id=r.parent_id, entrance_dir=r.entrance_dir, depth=r.depth,
-                shape=r.shape, accent=r.accent,
+                shape=r.shape, accent=r.accent, theme=themes[r.id],
             )
             for r in rooms
         ],
@@ -69,6 +71,13 @@ def generate(req: GenerateRequest) -> GenerateResponse:
             )
             for door in doors
         ],
+        props=[
+            Prop(
+                id=p.id, room_id=p.room_id, kind=p.kind, x=p.x, y=p.y, w=p.w, h=p.h,
+                placement=p.placement, wall=p.wall,
+            )
+            for p in props
+        ],
     )
 
 @router.post("/narrate")
@@ -90,5 +99,11 @@ def narrate(req: GenerateRequest) -> Any:
     )
     doors = build_doors(rooms, corridors, entrance, exit_opening, seed, req.closed_door_pct)
 
-    context = build_narrative_context(rooms, corridors, entrance, exit_opening, doors)
+    themes, props = furnish(rooms, corridors, (entrance, exit_opening), seed)
+    furnishings = {
+        room_id: describe(theme, [p for p in props if p.room_id == room_id])
+        for room_id, theme in themes.items()
+    }
+
+    context = build_narrative_context(rooms, corridors, entrance, exit_opening, doors, furnishings)
     return generate_narrative(context, req.llm_provider)

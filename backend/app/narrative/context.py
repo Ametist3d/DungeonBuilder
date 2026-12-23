@@ -284,6 +284,7 @@ def build_narrative_context(
     entrance: Opening,
     exit_opening: Opening,
     doors: list[Door] | None = None,
+    furnishings: dict[int, str] | None = None,
 ) -> dict:
     """Compact graph description for a text LLM -- topology, size, and depth
     are already known exactly from generation, so there's nothing a vision
@@ -341,6 +342,7 @@ def build_narrative_context(
     
     return {
         "n": len(rooms),
+        "p": furnishings or {},
         "e": entrance.room_id,
         "x": exit_opening.room_id,
         "k": (

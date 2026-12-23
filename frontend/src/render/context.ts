@@ -1,4 +1,4 @@
-import type { Room, Corridor, Opening } from '../types';
+import type { Room, Corridor, Opening, Prop } from '../types';
 
 export const NS = 'http://www.w3.org/2000/svg';
 export const UNIT = 28;
@@ -49,6 +49,8 @@ export interface RenderContext {
   corridors: Corridor[];
   byId: Map<number, Room>;
   corridorPairs: Set<string>;
+  props: Prop[];
+  blockedCells: Set<string>; // "x:y" of grid cells covered by a prop
   toPx: (gx: number, gy: number) => [number, number];
   pxW: number;
   pxH: number;
@@ -62,6 +64,7 @@ export function buildRenderContext(
   entrance: Opening | null,
   dungeonExit: Opening | null,
   padCells = 2,
+  props: Prop[] = [],
 ): RenderContext {
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
   for (const r of rooms) {
@@ -107,7 +110,15 @@ export function buildRenderContext(
   const defs = document.createElementNS(NS, 'defs') as SVGDefsElement;
   svg.appendChild(defs);
 
+  const blockedCells = new Set<string>();
+  for (const prop of props) {
+    for (let x = prop.x; x < prop.x + prop.w; x++) {
+      for (let y = prop.y; y < prop.y + prop.h; y++) blockedCells.add(`${x}:${y}`);
+    }
+  }
+
   return {
+    props, blockedCells,
     svg, defs, rooms, corridors, byId, corridorPairs, toPx, pxW, pxH,
     CORRIDOR_PX: CORRIDOR_GRID_WIDTH * UNIT,
   };

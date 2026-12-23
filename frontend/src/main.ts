@@ -163,7 +163,7 @@ async function runGenerate(carryProgress = false): Promise<void> {
 
     renderDungeon(
       svg, result.rooms, result.corridors, result.entrance, result.exit, result.doors,
-      [], { carryProgress, onDungeonExit: handleDungeonExit },
+      [], { carryProgress, onDungeonExit: handleDungeonExit, props: result.props },
     );
     panZoom.reset();
 
@@ -199,7 +199,7 @@ async function runNarrative(): Promise<void> {
         currentDungeon.exit,
         currentDungeon.doors,
         narrative.rooms,
-        { carryProgress: true, onDungeonExit: handleDungeonExit },
+        { carryProgress: true, onDungeonExit: handleDungeonExit, props: currentDungeon.props },
       );
 
       requestAnimationFrame(() => {

@@ -1591,3 +1591,19 @@ text.room-label {
 .inventory-item-denied {
   animation: trade-item-denied-shake 0.2s ease;
 }
+
+/* furniture */
+.prop-body, .prop-shade, .prop-wood, .prop-water, .prop-fire {
+  stroke: var(--ink);
+  stroke-width: 1.4;
+}
+.prop-body { fill: var(--room-fill); }
+.prop-shade { fill: var(--border); }
+.prop-wood { fill: #b98a54; }
+.prop-water { fill: #7fa9bd; }
+.prop-fire { fill: #d9741f; }
+.prop-line {
+  stroke: var(--ink);
+  stroke-width: 1.1;
+  stroke-linecap: round;
+}
