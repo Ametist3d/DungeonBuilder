@@ -212,7 +212,9 @@ async function runNarrative(): Promise<void> {
     }
   } catch (err) {
     console.error(err);
-    narrativePanel.textContent = 'Narrative failed — check backend/API key.';
+    narrativePanel.textContent = err instanceof Error
+      ? `Narrative failed: ${err.message}`
+      : 'Narrative failed — check backend logs.';
   } finally {
     addNarrativeBtn.disabled = false;
     addNarrativeBtn.textContent = 'Add narrative';

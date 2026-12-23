@@ -37,7 +37,7 @@ docker compose logs -f frontend    # View nginx/frontend logs
 ### Environment
 Copy `.env.example` to `.env` and set:
 - `GROQ_API_KEY` — for cloud LLM narrative generation
-- `GROQ_MODEL` — defaults to `llama-3.3-70b-versatile`
+- `GROQ_MODEL` — defaults to `openai/gpt-oss-120b`
 - `OLLAMA_BASE_URL` / `OLLAMA_MODEL` — for local LLM (e.g. `gemma4:12b`)
 - `BACKEND_CORS_ORIGINS` — comma-separated allowed origins
 
