@@ -94,6 +94,7 @@ function expandContent(
   const required: MarkerItem[] = [];
   const optional: MarkerItem[] = [];
   const corridorTraps: MarkerItem[] = [];
+  const contained: MarkerItem[] = [];
 
   for (const item of room.content || []) {
     const kind = normalizeNarrativeElementKind(item.type);
@@ -119,6 +120,8 @@ function expandContent(
 
       if (placement === 'corridor') {
         corridorTraps.push(marker);
+      } else if (item.at) {
+        contained.push(marker);
       } else if (isUnlockDescription(description)) {
         required.push(marker);
       } else {
@@ -128,7 +131,7 @@ function expandContent(
   }
 
   const optionalCapacity = Math.max(0, capacity - required.length);
-  return [...required, ...optional.slice(0, optionalCapacity), ...corridorTraps];
+  return [...required, ...optional.slice(0, optionalCapacity), ...contained, ...corridorTraps];
 }
 
 function pointFitsRoom(room: Room, px: number, py: number, roomPx: Point, w: number, h: number): boolean {
@@ -341,7 +344,25 @@ export function getNarrativeContentMarkers(
     const capacity = roomMarkerCapacity(ctx, room);
     const markers = expandContent(narrative, capacity);
 
-    const roomMarkers = markers.filter((marker) => marker.placement === 'room');
+    const roomMarkers = markers.filter((marker) => marker.placement === 'room' && !marker.content.at);
+
+    markers.filter((marker) => marker.content.at).forEach((marker, index) => {
+      const [gx, gy] = marker.content.at!;
+      const [x, y] = ctx.toPx(gx, gy);
+      result.push({
+        id: `${narrative.id}:stored:${index}:${marker.kind}`,
+        roomId: narrative.id,
+        kind: marker.kind,
+        description: marker.description,
+        content: marker.content,
+        placement: 'room',
+        corridorId: null,
+        gx,
+        gy,
+        x,
+        y,
+      });
+    });
     const corridorMarkers = markers.filter(
       (marker) => marker.placement === 'corridor' && marker.corridorId,
     );

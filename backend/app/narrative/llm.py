@@ -214,6 +214,11 @@ class NarrativeContent(BaseModel):
     placement: Literal["room", "corridor"] = "room"
     corridor_id: str | None = Field(None, alias="corridorId")
 
+    # filled in by rewards.py, never by the model: the furniture holding the loot
+    prop_id: str | None = Field(None, alias="propId")
+    prop_kind: str | None = Field(None, alias="propKind")
+    at: list[float] | None = None
+
 
 class RoomNarrative(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
@@ -289,8 +294,10 @@ Placement rules:
 - The selected corridor must touch the room containing the trap content.
 - Never place traps inside rooms.
 - Enemy, hazard, loot, and npc content must use placement="room" and corridorId=null.
-- In a room without flag d, every enemy or hazard must be paired with loot in the same room.
-- Dead-end rooms with flag d may contain an enemy or hazard without loot.
+- Every room with an enemy, trap or hazard must also have loot: the reward for facing it.
+- Keep loot in the storage furniture that graph p lists for the room (chest, weapon rack,
+  shelves, wardrobe, bookshelf, tomb...), say so in its description, and match its type
+  (weapons on racks, potions on shelves, spells on bookshelves).
 - Hazards are guards, not ambient decoration.
 - Every hazard must protect at least one loot item in the same room.
 - Name or clearly reference that protected reward in the hazard description.
@@ -380,7 +387,8 @@ Loot item:
 - Traps use a valid adjacent corridorId from graph field c.
 - Traps are never placed inside rooms.
 - All non-trap content uses placement="room" and corridorId=null.
-- Non-dead-end rooms containing enemy or hazard must also contain loot.
+- Every room with an enemy, trap or hazard must also contain loot.
+- Loot lies in the storage furniture listed for its room in graph p.
 - Hazards are only allowed in rooms containing loot.
 - Every hazard protects that loot and references it in its description.
 - Never create an unguarded or decorative hazard.

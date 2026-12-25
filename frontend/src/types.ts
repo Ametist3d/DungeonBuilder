@@ -33,6 +33,15 @@ export interface Prop {
   h: number;
   placement: 'center' | 'wall' | 'corner';
   wall?: Direction | null;
+  /** Props sharing a group form one shape and may touch each other. */
+  group?: string;
+  /** Which drawing of the kind to show. */
+  variant?: number;
+  cells?: [number, number][];
+  cx?: number;
+  cy?: number;
+  facing?: number;
+  flipX?: boolean;
 }
 
 export type NarrativeElementType =
@@ -88,6 +97,10 @@ export interface NarrativeContent {
   loot?: LootItem[];
   placement?: 'room' | 'corridor';
   corridorId?: string | null;
+  // set on loot kept in a piece of furniture: that piece and its grid position
+  propId?: string | null;
+  propKind?: string | null;
+  at?: [number, number] | null;
 }
 
 export interface GenerateRequest {

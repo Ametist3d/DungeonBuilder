@@ -61,10 +61,11 @@ Copy `.env.example` to `.env` and set:
 5. `openings.py` — entrance/exit placement on the dungeon boundary
 6. `entities.py` — data classes: `RoomNode`, `Corridor`, `Door`, `Opening`, `CorridorSeg`
 7. `rng.py` — `make_rng()` seeded RNG; all generation uses this for reproducibility
-8. `props.py` — `furnish()` themes each room and places blocking props on its own RNG stream; doorways stay clear and floor stays connected (tests: `python -m unittest discover -s tests` in `backend/`)
+8. `props.py` — `furnish()` themes each room and places blocking props on its own RNG stream; doorways stay clear and floor stays connected; `catalog.py` lists each kind's footprint, size class (XS–XL), rank and whether it stands at walls, leans to them or stands free; `placement.py` holds room geometry, wall alignment and the placement board; `layouts.py` uses mirrored templates per room shape, or free placement largest first; each prop carries a centre, `facing`, drawing `variant` and `flipX`, so catalog sizes must match the art in both clients (tests: `python -m unittest discover -s tests` in `backend/`)
 
 **Narrative system** (`narrative/`):
 - `context.py` — builds a compact JSON context graph of the dungeon
+- `rewards.py` — runs after the LLM: rooms with a threat or with a chest/rack/shelves get loot, and each loot item is pinned to a container prop (`propId`, `propKind`, `at`)
 - `llm.py` — `generate_narrative()` dispatches to the OpenAI-compatible API (with ordered model fallback) or Ollama; validates/coerces the JSON response; falls back to plain text if strict JSON fails
 
 **Models** (`models.py`) — Pydantic models for all request/response shapes; TypeScript types in `frontend/src/types.ts` must mirror these.

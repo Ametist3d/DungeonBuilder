@@ -10,6 +10,7 @@ from ..generator.props import describe, furnish
 from ..models import Corridor, Door, GenerateRequest, GenerateResponse, Opening, Prop, Room
 from ..narrative.context import build_narrative_context
 from ..narrative.llm import generate_narrative
+from ..narrative.rewards import apply_rewards
 
 router = APIRouter(prefix="/api/dungeon", tags=["dungeon"])
 
@@ -74,7 +75,8 @@ def generate(req: GenerateRequest) -> GenerateResponse:
         props=[
             Prop(
                 id=p.id, room_id=p.room_id, kind=p.kind, x=p.x, y=p.y, w=p.w, h=p.h,
-                placement=p.placement, wall=p.wall,
+                placement=p.placement, wall=p.wall, group=p.group, variant=p.variant,
+                cells=p.cells, cx=p.cx, cy=p.cy, facing=p.facing, flip_x=p.flip_x,
             )
             for p in props
         ],
@@ -106,4 +108,4 @@ def narrate(req: GenerateRequest) -> Any:
     }
 
     context = build_narrative_context(rooms, corridors, entrance, exit_opening, doors, furnishings)
-    return generate_narrative(context, req.llm_provider)
+    return apply_rewards(generate_narrative(context, req.llm_provider), props, seed)

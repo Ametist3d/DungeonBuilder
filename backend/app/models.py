@@ -44,7 +44,12 @@ class Room(BaseModel):
     theme: str = ""
 
 class Prop(BaseModel):
-    """A blocking piece of furniture on whole grid cells; x/y is its top-left cell."""
+    """A blocking piece of furniture.
+
+    `cells` block movement and x/y/w/h is their bounding box. The drawing is
+    centred on cx/cy with its back pointing along `facing` (degrees in grid
+    axes: 0 east, 90 south) and may stand between cells, e.g. on a curved wall.
+    """
 
     model_config = ConfigDict(populate_by_name=True)
 
@@ -55,8 +60,17 @@ class Prop(BaseModel):
     y: int
     w: int = 1
     h: int = 1
+    cells: list[tuple[int, int]] = Field(default_factory=list)
+    cx: float = 0
+    cy: float = 0
+    facing: float = 0
+    flip_x: bool = Field(False, alias="flipX")
     placement: Literal["center", "wall", "corner"] = "center"
     wall: Optional[Direction] = None
+    # props sharing a group form one shape and may touch each other
+    group: str = ""
+    # which drawing of the kind to show
+    variant: int = 0
 
 class Opening(BaseModel):
     """A wall opening to the outside world -- the dungeon's entrance or exit."""

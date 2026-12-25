@@ -4,6 +4,21 @@ import { NS, UNIT, type RenderContext } from './context';
 
 const PAD = 3;
 
+// cells along the back and out from it, for pieces larger than one cell (generator/catalog.py)
+const SIZES: Record<string, [number, number]> = {
+  banquetTable: [4, 2], grandFountain: [3, 2], throneDais: [3, 2], fountain: [2, 2], colossus: [2, 2],
+  tomb: [2, 2], well: [2, 2], cage: [2, 2], rubblePile: [2, 2], bookshelf: [3, 1], weaponRack: [3, 1],
+  shelves: [3, 1], fireplace: [3, 1], table: [3, 1], altar: [2, 1], sarcophagus: [2, 1], bed: [1, 2],
+  bedroll: [1, 2], wardrobe: [2, 1], bigChest: [2, 1], workbench: [2, 1], bench: [2, 1], woodpile: [2, 1],
+};
+
+// kinds that share a schematic symbol
+const LOOKS: Record<string, string> = {
+  banquetTable: 'table', grandFountain: 'fountain', throneDais: 'throne', colossus: 'statue', tomb: 'sarcophagus',
+  rubblePile: 'rubble', shelves: 'bookshelf', wardrobe: 'chest', bigChest: 'chest', workbench: 'table',
+  bench: 'table', woodpile: 'bookshelf', chair: 'throne',
+};
+
 function add(parent: SVGElement, tag: string, attrs: Record<string, string | number>): SVGElement {
   const el = document.createElementNS(NS, tag) as SVGElement;
   for (const [name, value] of Object.entries(attrs)) el.setAttribute(name, String(value));
@@ -34,7 +49,7 @@ function draw(g: SVGElement, prop: Prop, w: number, h: number): void {
     }
   };
 
-  switch (prop.kind) {
+  switch (LOOKS[prop.kind] ?? prop.kind) {
     case 'pillar':
       circle(g, cx, cy, r);
       circle(g, cx, cy, r * 0.55, 'prop-shade');
@@ -75,11 +90,7 @@ function draw(g: SVGElement, prop: Prop, w: number, h: number): void {
       break;
     case 'bed':
       rect(g, PAD, PAD, w - PAD * 2, h - PAD * 2, 'prop-wood');
-      // pillow against the wall the bed backs onto
-      if (prop.wall === 'E') rect(g, w - PAD - 9, PAD + 3, 6, h - PAD * 2 - 6);
-      else if (prop.wall === 'W') rect(g, PAD + 3, PAD + 3, 6, h - PAD * 2 - 6);
-      else if (prop.wall === 'S') rect(g, PAD + 3, h - PAD - 9, w - PAD * 2 - 6, 6);
-      else rect(g, PAD + 3, PAD + 3, w - PAD * 2 - 6, 6);
+      rect(g, PAD + 3, PAD + 3, w - PAD * 2 - 6, 6); // pillow at the head
       break;
     case 'sarcophagus':
       rect(g, PAD + 2, PAD, w - PAD * 2 - 4, h - PAD * 2);
@@ -114,11 +125,7 @@ function draw(g: SVGElement, prop: Prop, w: number, h: number): void {
     case 'throne':
       rect(g, PAD, PAD, w - PAD * 2, h - PAD * 2, 'prop-shade');
       rect(g, cx - 6, cy - 5, 12, 12);
-      // high back against the wall
-      if (prop.wall === 'E') rect(g, w - PAD - 6, PAD + 2, 5, h - PAD * 2 - 4, 'prop-wood');
-      else if (prop.wall === 'W') rect(g, PAD + 1, PAD + 2, 5, h - PAD * 2 - 4, 'prop-wood');
-      else if (prop.wall === 'S') rect(g, PAD + 2, h - PAD - 6, w - PAD * 2 - 4, 5, 'prop-wood');
-      else rect(g, PAD + 2, PAD + 1, w - PAD * 2 - 4, 5, 'prop-wood');
+      rect(g, PAD + 2, PAD + 1, w - PAD * 2 - 4, 5, 'prop-wood'); // high back
       break;
     case 'fireplace':
       rect(g, PAD, PAD, w - PAD * 2, h - PAD * 2);
@@ -167,11 +174,20 @@ function draw(g: SVGElement, prop: Prop, w: number, h: number): void {
   }
 }
 
+// Symbols are drawn with their back at the top, then turned to where the back points.
 export function renderProps(ctx: RenderContext): void {
   for (const prop of ctx.props) {
-    const [px, py] = ctx.toPx(prop.x, prop.y);
-    const g = add(ctx.svg, 'g', { class: `prop prop-${prop.kind}`, transform: `translate(${px} ${py})` });
+    // a backend without drawing positions also has the old sizes: keep to its footprint
+    const [length, depth] = prop.cx === undefined ? [prop.w, prop.h] : SIZES[prop.kind] ?? [1, 1];
+    const [px, py] = ctx.toPx(prop.cx ?? prop.x + prop.w / 2, prop.cy ?? prop.y + prop.h / 2);
+    const w = length * UNIT, h = depth * UNIT;
+    const turn = prop.facing === undefined ? 0 : prop.facing + 90;
+    const mirror = prop.flipX ? ' scale(-1 1)' : '';
+    const g = add(ctx.svg, 'g', {
+      class: `prop prop-${prop.kind}`,
+      transform: `translate(${px} ${py}) rotate(${turn})${mirror} translate(${-w / 2} ${-h / 2})`,
+    });
     add(g, 'title', {}).textContent = prop.kind;
-    draw(g, prop, prop.w * UNIT, prop.h * UNIT);
+    draw(g, prop, w, h);
   }
 }
