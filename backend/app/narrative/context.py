@@ -182,12 +182,39 @@ GROQ_JSON_SCHEMA = {
                                                     "description": {
                                                         "type": "string",
                                                     },
+                                                    "itemClass": {
+                                                        "anyOf": [
+                                                            {
+                                                                "type": "string",
+                                                                "enum": [
+                                                                    "sword",
+                                                                    "dagger",
+                                                                    "axe",
+                                                                    "mace",
+                                                                    "spear",
+                                                                    "staff",
+                                                                    "bow",
+                                                                    "crossbow",
+                                                                    "shield",
+                                                                    "helmet",
+                                                                    "boots",
+                                                                    "leather",
+                                                                    "chainmail",
+                                                                    "plate",
+                                                                ],
+                                                            },
+                                                            {
+                                                                "type": "null",
+                                                            },
+                                                        ],
+                                                    },
                                                 },
                                                 "required": [
                                                     "name",
                                                     "type",
                                                     "value",
                                                     "description",
+                                                    "itemClass",
                                                 ],
                                                 "additionalProperties": False,
                                             },

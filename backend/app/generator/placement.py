@@ -111,6 +111,11 @@ def connected(cells: set[Cell]) -> bool:
     return len(seen) == len(cells)
 
 
+def open_side(piece: Iterable[Cell], free: set[Cell]) -> bool:
+    """Whether someone on the free floor can stand next to the piece."""
+    return any((x + dx, y + dy) in free for x, y in piece for dx, dy in STEPS.values())
+
+
 # --- rectangles --------------------------------------------------------------
 
 def unit(degrees: float) -> tuple[float, float]:
@@ -263,7 +268,12 @@ class Board:
             taken |= cells
             added.append((spot, cells, target))
             number += group is None
-        if not connected(self.floor - taken):
+        free = self.floor - taken
+        if not connected(free):
+            return None
+        # loot can be kept in any piece, so none may be walled in by the others
+        pieces = [s.cells() for s, _, _ in self.spots] + [cells for _, cells, _ in added]
+        if not all(open_side(piece, free) for piece in pieces):
             return None
 
         for spot, cells, target in added:

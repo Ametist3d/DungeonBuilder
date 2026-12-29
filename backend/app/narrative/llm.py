@@ -102,6 +102,12 @@ LOOT_TYPE_ALIASES = {
     "mppotion": "manaPotion",
 }
 
+# what a weapon or a piece of armor is; the client picks its icon by this
+ITEM_CLASSES = {
+    "weapon": ("sword", "dagger", "axe", "mace", "spear", "staff", "bow", "crossbow"),
+    "armor": ("shield", "helmet", "boots", "leather", "chainmail", "plate"),
+}
+
 LOOT_VALUE_LIMITS = {
     "armor": (1, 5),
     "weapon": (2, 10),
@@ -182,6 +188,8 @@ Return only valid JSON when asked."""
 
 
 class NarrativeLootItem(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
     name: str
     type: Literal[
         "armor",
@@ -193,6 +201,7 @@ class NarrativeLootItem(BaseModel):
     ]
     value: int = Field(0, ge=0)
     description: str = ""
+    item_class: str | None = Field(None, alias="itemClass")
 
 
 class NarrativeContent(BaseModel):
@@ -282,6 +291,9 @@ Loot items:
 - quantity must be 1.
 - loot contains 1-3 objects.
 - loot type: armor, weapon, treasure, spell, hpPotion, manaPotion.
+- weapon itemClass: sword, dagger, axe, mace, spear, staff, bow, crossbow.
+- armor itemClass: shield, helmet, boots, leather, chainmail, plate.
+- every other loot type: itemClass null.
 - armor value: 1-5 defence.
 - weapon value: 2-10 attack.
 - treasure value: 5-200 gold.
@@ -676,6 +688,11 @@ def _coerce_loot_type(value: Any) -> str | None:
     return LOOT_TYPE_ALIASES.get(key)
 
 
+def _coerce_item_class(kind: str, value: Any) -> str | None:
+    key = re.sub(r"[^a-z]", "", str(value or "").lower())
+    return key if key in ITEM_CLASSES.get(kind, ()) else None
+
+
 def _coerce_loot_value(kind: str, value: Any) -> int:
     minimum, maximum = LOOT_VALUE_LIMITS[kind]
 
@@ -710,6 +727,7 @@ def _coerce_loot_items(
                 name=_compact_text(item.get("name") or kind, 48),
                 type=kind,
                 value=_coerce_loot_value(kind, item.get("value")),
+                item_class=_coerce_item_class(kind, item.get("itemClass") or item.get("item_class")),
                 description=_compact_text(item.get("description") or "", MAX_CONTENT_DESCRIPTION_CHARS),
             )
         )

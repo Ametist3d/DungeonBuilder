@@ -70,6 +70,15 @@ class FurnishTests(unittest.TestCase):
                     self.assertLessEqual({c for c, _ in doors}, reachable(doors[0][0], floor - blocked))
         self.assertGreater(placed, 0)
 
+    def test_every_prop_keeps_an_open_side(self):
+        for seed, room, _, _, props in rooms_with_props():
+            free = floor_cells(room) - {c for p in props for c in p.cells}
+            for p in props:
+                with self.subTest(seed=seed, room=room.id, prop=p.id, kind=p.kind):
+                    self.assertTrue(any(n in free for x, y in p.cells
+                                        for n in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1))),
+                                    "walled in, nothing in it can be reached")
+
     def test_drawings_stay_inside_the_walls(self):
         for seed, room, _, _, props in rooms_with_props():
             for p in props:

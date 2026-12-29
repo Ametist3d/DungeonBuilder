@@ -2,8 +2,8 @@
 
 Every room gets a theme picked from its size and shape, then layouts.py arranges
 that theme's props (catalog.py lists them) under the rules in placement.py:
-doorways keep their approach clear, all remaining floor stays connected, groups
-keep a cell apart and nothing sticks through a wall. A theme is only kept if its
+doorways keep their approach clear, all remaining floor stays connected, every
+piece keeps a side open onto it, groups keep a cell apart and nothing sticks through a wall. A theme is only kept if its
 defining piece fits, so a room's theme never promises furniture it lacks.
 
 Uses its own RNG streams, so adding or tuning props never changes the rooms,

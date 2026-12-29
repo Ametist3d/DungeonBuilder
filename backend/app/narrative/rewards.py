@@ -54,6 +54,12 @@ REWARDS: dict[str, tuple[tuple[str, int], ...]] = {
 }
 
 
+REWARD_CLASSES = {
+    "Notched War Axe": "axe", "Keen Short Sword": "sword", "Iron Spear": "spear",
+    "Dented Kite Shield": "shield", "Ringmail Shirt": "chainmail", "Boiled Leather Vest": "leather",
+}
+
+
 def apply_rewards(narrative: DungeonNarrative, props: Iterable[Prop], seed: str) -> DungeonNarrative:
     by_room: dict[int, list[Prop]] = {}
     for prop in props:
@@ -105,5 +111,5 @@ def _reward(containers: list[Prop], rng) -> NarrativeContent:
         type="loot",
         quantity=1,
         description=f"{name}, left behind here.",
-        loot=[NarrativeLootItem(name=name, type=kind, value=value)],
+        loot=[NarrativeLootItem(name=name, type=kind, value=value, item_class=REWARD_CLASSES.get(name))],
     )
